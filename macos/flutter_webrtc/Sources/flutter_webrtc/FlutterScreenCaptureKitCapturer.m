@@ -33,6 +33,7 @@
 
 - (void)startCaptureWithFPS:(NSInteger)fps
                    sourceId:(NSString* _Nullable)sourceId
+              maxPixelCount:(NSInteger)maxPixelCount
                   onStarted:(void (^)(NSError * _Nullable error))onStarted {
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
   if (@available(macOS 12.3, *)) {
@@ -53,8 +54,11 @@
 
       SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display excludingWindows:@[]];
       SCStreamConfiguration *config = [SCStreamConfiguration new];
-      config.width = display.width;
-      config.height = display.height;
+      CGSize size = [FlutterScreenCaptureKitCapturer captureSizeForDisplay:display
+                                                           maxPixelCount:maxPixelCount];
+      config.width = (size_t)size.width;
+      config.height = (size_t)size.height;
+      config.scalesToFit = YES;
       config.minimumFrameInterval = CMTimeMake(1, (int32_t)MAX(1, fps));
       config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
       if (@available(macOS 13.0, *)) {
@@ -105,6 +109,27 @@
 }
 
 #if __has_include(<ScreenCaptureKit/ScreenCaptureKit.h>)
+// `SCDisplay.width` is in points, half the pixels of a Retina display, so the
+// size comes from the display mode. Sides are kept even for the 4:2:0 format.
++ (CGSize)captureSizeForDisplay:(SCDisplay *)display
+                  maxPixelCount:(NSInteger)maxPixelCount API_AVAILABLE(macos(12.3)) {
+  double width = display.width;
+  double height = display.height;
+  CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display.displayID);
+  if (mode != NULL) {
+    width = CGDisplayModeGetPixelWidth(mode);
+    height = CGDisplayModeGetPixelHeight(mode);
+    CGDisplayModeRelease(mode);
+  }
+
+  double scale = 1.0;
+  if (maxPixelCount > 0 && width * height > maxPixelCount) {
+    scale = sqrt((double)maxPixelCount / (width * height));
+  }
+  return CGSizeMake(MAX(2.0, floor(width * scale / 2.0) * 2.0),
+                    MAX(2.0, floor(height * scale / 2.0) * 2.0));
+}
+
 - (SCDisplay *)selectDisplayFromContent:(SCShareableContent *)content
                                sourceId:(NSString *)sourceId API_AVAILABLE(macos(12.3)) {
   if (content.displays.count == 0) {
