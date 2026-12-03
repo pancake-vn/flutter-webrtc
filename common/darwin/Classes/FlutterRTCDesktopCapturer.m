@@ -103,6 +103,9 @@ NSArray<RTCDesktopSource*>* _captureSources;
   NSString* sourceId = nil;
   BOOL useDefaultScreen = NO;
   NSInteger fps = 30;
+  // `width` x `height` caps how many pixels a screen is captured at; the
+  // screen keeps its own shape.
+  NSInteger maxPixelCount = 0;
   id videoConstraints = constraints[@"video"];
   if ([videoConstraints isKindOfClass:[NSNumber class]] && [videoConstraints boolValue] == YES) {
     useDefaultScreen = YES;
@@ -126,6 +129,11 @@ NSArray<RTCDesktopSource*>* _captureSources;
       if (frameRate != nil && [frameRate isKindOfClass:[NSNumber class]]) {
         fps = [frameRate integerValue];
       }
+    }
+    id width = videoConstraints[@"width"];
+    id height = videoConstraints[@"height"];
+    if ([width isKindOfClass:[NSNumber class]] && [height isKindOfClass:[NSNumber class]]) {
+      maxPixelCount = [width integerValue] * [height integerValue];
     }
   }
   RTCDesktopCapturer* desktopCapturer;
@@ -157,12 +165,13 @@ NSArray<RTCDesktopSource*>* _captureSources;
           [[FlutterScreenCaptureKitCapturer alloc] initWithDelegate:videoProcessingAdapter];
       [screenCaptureKitCapturer startCaptureWithFPS:fps
                                            sourceId:sourceId
+                                      maxPixelCount:maxPixelCount
                                           onStarted:^(NSError * _Nullable error) {
                                             if (error != nil) {
                                               NSLog(@"ScreenCaptureKit start failed: %@", error);
                                             } else {
-                                              NSLog(@"start screencapturekit capture: for  sourceId: %@, fps: %lu",
-                                                    sourceId, fps);
+                                              NSLog(@"start screencapturekit capture: for  sourceId: %@, fps: %lu, maxPixelCount: %ld",
+                                                    sourceId, fps, (long)maxPixelCount);
                                             }
                                           }];
     } else {
