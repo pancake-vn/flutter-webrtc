@@ -293,7 +293,9 @@ static const int64_t kStillFrameIntervalNs = NSEC_PER_SEC;
   }
 
   @synchronized(self) {
-    [self deliverBuffer:[rtcPixelBuffer toI420] rotation:rotation];
+    // Left as a pixel buffer, which VideoToolbox scales itself. The H.264 encoder copies an I420 frame into a
+    // buffer of its own layer's size, and writes past it whenever that layer is smaller than the frame.
+    [self deliverBuffer:rtcPixelBuffer rotation:rotation];
   }
 }
 
